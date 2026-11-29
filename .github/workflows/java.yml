@@ -1,0 +1,32 @@
+name: Java QA job finder
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: java/pom.xml
+      - name: Build and test
+        working-directory: java
+        run: mvn -B -q test
+      - name: Run the job finder
+        working-directory: java
+        run: |
+          mvn -B -q dependency:build-classpath -Dmdep.outputFile=cp.txt
+          java -cp "target/classes:$(cat cp.txt)" jobfinder.Main seen.json results/latest.md
+      - name: Commit Java results
+        run: |
+          git config user.name "job-finder-bot"
+          git config user.email "job-finder-bot@users.noreply.github.com"
+          git add java/seen.json java/results/latest.md
+          git diff --cached --quiet || git commit -m "Java job finder results $(date -u +%F)"
+          git push
