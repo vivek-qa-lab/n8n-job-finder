@@ -46,7 +46,7 @@ while i != -1 and rows is None:
     else:
         rd = runs(obj)
         if rd is not None and 'Filter QA jobs' in rd:
-            rows = [x for x in items(rd, 'Filter QA jobs') if x.get('url')]
+            rows = [x for x in items(rd, 'Filter QA jobs') if x.get('url') or x.get('_status')]
         info = 'parsed json but no Filter QA jobs; keys=' + str(list(obj)[:8])
     i = raw.find('{', end) if rows is None else -1
 if rows is None:
@@ -61,24 +61,44 @@ if rows is None:
             for branch in (run.get('data') or {}).get('main') or []:
                 for it in branch or []:
                     j = it.get('json', it)
-                    if j.get('url'): got.append(j)
+                    if j.get('url') or j.get('_status'): got.append(j)
         rows = got
         break
 if rows is None:
     print('NO ROWS FOUND IN n8n OUTPUT:', info, 'len', len(raw))
     print(raw[:600]); print('...'); print(raw[-600:]); sys.exit(1)
+status = None
+for r in rows:
+    if isinstance(r, dict) and isinstance(r.get('_status'), dict):
+        status = r['_status']
+rows = [r for r in rows if isinstance(r, dict) and r.get('url')]
+failed = [k for k, v in (status or {}).items() if v != 'ok']
+all_failed = bool(status) and len(failed) == len(status)
 seen = json.load(open('seen.json')) if os.path.exists('seen.json') else {}
-new = [r for r in rows if r.get('url') and r['url'] not in seen]
+new = [r for r in rows if r['url'] not in seen]
 today = datetime.date.today().isoformat()
-for r in new: seen[r['url']] = today
 def fmt(lst):
     return '\n'.join(f"{n}. {r['title']} | {r.get('company','')} | {r.get('location') or 'n/a'} | {r['eligibility']} | {r['source']}\n   {r['url']}\n" for n, r in enumerate(lst, 1))
 sure = [r for r in new if not r['eligibility'].startswith('Uncertain')]
 maybe = [r for r in new if r['eligibility'].startswith('Uncertain')]
-md = f"# QA job finder {today}\n\nMatched this run: {len(rows)} | new: {len(new)} | confirmed: {len(sure)} | uncertain: {len(maybe)}\n\n"
+md = f"# QA job finder {today}\n\n"
+if status is None:
+    md += "WARNING: source status was not reported by the workflow, so a quiet result cannot be trusted.\n\n"
+elif all_failed:
+    md += "ALL SOURCES FAILED: " + ', '.join(failed) + ". This is NOT a zero-results day.\n"
+    os.makedirs('results', exist_ok=True)
+    open('results/latest.md', 'w').write(md)
+    open(os.environ.get('GITHUB_STEP_SUMMARY', '/dev/null'), 'a').write(md)
+    print(md); sys.exit(1)
+elif failed:
+    md += "WARNING: these sources failed or were unavailable today: " + ', '.join(failed) + ". Results below are incomplete.\n\n"
+else:
+    md += f"Sources checked: {len(status)} of {len(status)} ok.\n\n"
+for r in new: seen[r['url']] = today
+md += f"Matched this run: {len(rows)} | new: {len(new)} | confirmed: {len(sure)} | uncertain: {len(maybe)}\n\n"
 if sure: md += "## CONFIRMED (India or worldwide remote)\n\n" + fmt(sure) + "\n"
 if maybe: md += "## UNCERTAIN (check the listing for India eligibility)\n\n" + fmt(maybe) + "\n"
-if not new: md += "No new QA/SDET listings today.\n"
+if not new: md += "No new QA/SDET listings today" + (" from the sources that worked." if failed else ".") + "\n"
 md += "\nReview and apply manually. Nothing is applied automatically.\n"
 os.makedirs('results', exist_ok=True)
 open('results/latest.md', 'w').write(md)
