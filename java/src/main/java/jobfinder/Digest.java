@@ -56,18 +56,18 @@ public final class Digest {
         }
         md.append("Discovered (QA keyword + location ok): ").append(jobs.size())
           .append(" | new: ").append(fresh.size())
-          .append(" | realistic matches: ").append(sure.size() + maybe.size())
+          .append(" | candidates (automated guess, needs review): ").append(sure.size() + maybe.size())
           .append(" (confirmed ").append(sure.size()).append(", uncertain ").append(maybe.size()).append(")")
           .append(" | stretch: ").append(stretch.size())
           .append(" | too senior (hidden): ").append(tooSenior).append("\n\n");
         if (!sure.isEmpty()) {
-            md.append("## CONFIRMED (India or worldwide remote)\n\n").append(list(sure)).append("\n");
+            md.append("## CANDIDATES, location confirmed (India or worldwide remote). Automated guess, read the posting\n\n").append(list(sure)).append("\n");
         }
         if (!maybe.isEmpty()) {
-            md.append("## UNCERTAIN (check the listing for India eligibility)\n\n").append(list(maybe)).append("\n");
+            md.append("## CANDIDATES, location uncertain (check India eligibility)\n\n").append(list(maybe)).append("\n");
         }
         if (!stretch.isEmpty()) {
-            md.append("## STRETCH (senior/lead title or 5+ years mentioned)\n\n").append(list(stretch)).append("\n");
+            md.append("## STRETCH (senior/lead title or more than 3 years asked)\n\n").append(list(stretch)).append("\n");
         }
         if (fresh.isEmpty()) {
             md.append("No new QA/SDET listings today")
