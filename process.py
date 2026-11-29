@@ -50,6 +50,21 @@ while i != -1 and rows is None:
         info = 'parsed json but no Filter QA jobs; keys=' + str(list(obj)[:8])
     i = raw.find('{', end) if rows is None else -1
 if rows is None:
+    import re
+    for m in re.finditer(r'"Filter QA jobs":\s*\[', raw):
+        try:
+            lst, _ = dec.raw_decode(raw, m.end() - 1)
+        except Exception:
+            continue
+        got = []
+        for run in lst:
+            for branch in (run.get('data') or {}).get('main') or []:
+                for it in branch or []:
+                    j = it.get('json', it)
+                    if j.get('url'): got.append(j)
+        rows = got
+        break
+if rows is None:
     print('NO ROWS FOUND IN n8n OUTPUT:', info, 'len', len(raw))
     print(raw[:600]); print('...'); print(raw[-600:]); sys.exit(1)
 seen = json.load(open('seen.json')) if os.path.exists('seen.json') else {}
