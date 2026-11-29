@@ -66,7 +66,14 @@ if rows is None:
         break
 if rows is None:
     print('NO ROWS FOUND IN n8n OUTPUT:', info, 'len', len(raw))
-    print(raw[:600]); print('...'); print(raw[-600:]); sys.exit(1)
+    import re as _re
+    print('DIAG lines:')
+    n = 0
+    for ln in raw.splitlines():
+        if _re.search(r'lastNodeExecuted|"status"|"finished"|rror|Filter QA jobs|Collect rows|"mode"', ln) and len(ln) < 400:
+            print(ln.strip()[:300]); n += 1
+            if n >= 40: break
+    print('HEAD', raw[:300].replace('\n', ' ')); print('TAIL', raw[-300:].replace('\n', ' ')[:300]); sys.exit(1)
 status = None
 for r in rows:
     if isinstance(r, dict) and isinstance(r.get('_status'), dict):
