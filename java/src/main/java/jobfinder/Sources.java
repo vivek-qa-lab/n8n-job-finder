@@ -47,6 +47,18 @@ public final class Sources {
     }
 
     public static Result fetchAll(Fetcher f) {
+        return fetchAll(f, new ArrayList<>());
+    }
+
+    /** A company career page hosted on Greenhouse, Lever or Ashby (public JSON, no key). */
+    public static final class Board {
+        public final String platform; // greenhouse | lever | ashby
+        public final String slug;
+        public Board(String platform, String slug) { this.platform = platform; this.slug = slug; }
+        String label() { return platform + ":" + slug; }
+    }
+
+    public static Result fetchAll(Fetcher f, List<Board> boards) {
         Map<String, String> status = new LinkedHashMap<>();
         List<Job> all = new ArrayList<>();
         Map<String, String> noHeaders = new LinkedHashMap<>();
@@ -59,10 +71,16 @@ public final class Sources {
         run(status, all, "RemoteOK", () -> remoteOk(f.get("https://remoteok.com/api", ua)));
         run(status, all, "Jobicy India", () -> jobicy(f.get("https://jobicy.com/api/v2/remote-jobs?count=100&geo=india", noHeaders)));
 
+        for (Board b : boards) {
+            run(status, all, b.label(), () -> board(f, b));
+        }
+
         // Same listing can appear twice (two Remotive searches): keep the first by URL.
         Set<String> seenUrls = new LinkedHashSet<>();
         List<Job> unique = new ArrayList<>();
-        for (Job j : all) if (seenUrls.add(j.getUrl())) unique.add(j);
+        for (Job j : all) {
+            if (seenUrls.add(j.getUrl())) unique.add(j.getFit().isEmpty() ? Qualify.assess(j, "") : j);
+        }
         return new Result(unique, status);
     }
 
@@ -124,6 +142,69 @@ public final class Sources {
                     text(x, "url"), "Jobicy", text(x, "pubDate"), join(x.get("jobIndustry"))));
         }
         return out;
+    }
+
+
+    private static List<Job> board(Fetcher f, Board b) throws Exception {
+        Map<String, String> none = new LinkedHashMap<>();
+        switch (b.platform) {
+            case "greenhouse": return greenhouse(b.slug, f.get("https://boards-api.greenhouse.io/v1/boards/" + b.slug + "/jobs?content=true", none));
+            case "lever": return lever(b.slug, f.get("https://api.lever.co/v0/postings/" + b.slug + "?mode=json", none));
+            case "ashby": return ashby(b.slug, f.get("https://api.ashbyhq.com/posting-api/job-board/" + b.slug, none));
+            default: throw new IllegalArgumentException("unknown platform " + b.platform);
+        }
+    }
+
+    static List<Job> greenhouse(String company, String json) throws Exception {
+        JsonNode jobs = MAPPER.readTree(json).get("jobs");
+        if (jobs == null || !jobs.isArray()) throw new IllegalStateException("no jobs array");
+        List<Job> out = new ArrayList<>();
+        for (JsonNode x : jobs) {
+            JsonNode loc = x.get("location");
+            Job j = Filter.toJob(text(x, "title"), company, loc == null ? "" : text(loc, "name"),
+                    text(x, "absolute_url"), "Greenhouse", text(x, "updated_at"), "");
+            if (j != null) out.add(Qualify.assess(j, unescape(text(x, "content"))));
+        }
+        return out;
+    }
+
+    static List<Job> lever(String company, String json) throws Exception {
+        JsonNode root = MAPPER.readTree(json);
+        if (!root.isArray()) throw new IllegalStateException("not an array");
+        List<Job> out = new ArrayList<>();
+        for (JsonNode x : root) {
+            JsonNode cat = x.get("categories");
+            String created = x.hasNonNull("createdAt")
+                    ? Instant.ofEpochMilli(x.get("createdAt").asLong()).toString() : "";
+            Job j = Filter.toJob(text(x, "text"), company, cat == null ? "" : text(cat, "location"),
+                    text(x, "hostedUrl"), "Lever", created, "");
+            if (j != null) out.add(Qualify.assess(j, text(x, "descriptionPlain") + " " + text(x, "additionalPlain")));
+        }
+        return out;
+    }
+
+    static List<Job> ashby(String company, String json) throws Exception {
+        JsonNode jobs = MAPPER.readTree(json).get("jobs");
+        if (jobs == null || !jobs.isArray()) throw new IllegalStateException("no jobs array");
+        List<Job> out = new ArrayList<>();
+        for (JsonNode x : jobs) {
+            List<String> locs = new ArrayList<>();
+            if (!text(x, "location").isEmpty()) locs.add(text(x, "location"));
+            JsonNode more = x.get("secondaryLocations");
+            if (more != null && more.isArray()) {
+                for (JsonNode m : more) if (!text(m, "location").isEmpty()) locs.add(text(m, "location"));
+            }
+            if (x.hasNonNull("isListed") && !x.get("isListed").asBoolean()) continue;
+            Job j = Filter.toJob(text(x, "title"), company, String.join(", ", locs),
+                    text(x, "jobUrl"), "Ashby", text(x, "publishedAt"), "");
+            if (j != null) out.add(Qualify.assess(j, text(x, "descriptionPlain")));
+        }
+        return out;
+    }
+
+    /** Greenhouse sends the description as escaped HTML; undo the escaping so tags can be stripped. */
+    static String unescape(String s) {
+        return s.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").replace("&quot;", "\"");
     }
 
     private static void add(List<Job> out, Job j) { if (j != null) out.add(j); }
