@@ -13,22 +13,45 @@ def find(o):
             r = find(v)
             if r is not None: return r
     return None
-i = 0
-while i < len(raw):
-    if raw[i] in '[{':
-        try:
-            obj, end = dec.raw_decode(raw, i)
-            r = find(obj)
-            if r is not None:
-                rows = r; break
-            i = end; continue
-        except Exception:
-            pass
-    i += 1
-if rows is None and '"finished": true' in raw and '"status": "success"' in raw:
-    rows = []
+def runs(o):
+    if isinstance(o, dict):
+        if 'runData' in o and isinstance(o['runData'], dict): return o['runData']
+        for v in o.values():
+            r = runs(v)
+            if r is not None: return r
+    elif isinstance(o, list):
+        for v in o:
+            r = runs(v)
+            if r is not None: return r
+    return None
+def items(rd, name):
+    out = []
+    for run in rd.get(name, []):
+        for branch in (run.get('data') or {}).get('main') or []:
+            for it in branch or []:
+                out.append(it.get('json', it))
+    return out
+i = raw.find('{')
+info = 'no json'
+while i != -1 and rows is None:
+    try:
+        obj, end = dec.raw_decode(raw, i)
+    except Exception:
+        i = raw.find('\n{', i + 1)
+        i = i + 1 if i != -1 else -1
+        continue
+    r = find(obj)
+    if r is not None:
+        rows = r
+    else:
+        rd = runs(obj)
+        if rd is not None and 'Filter QA jobs' in rd:
+            rows = [x for x in items(rd, 'Filter QA jobs') if x.get('url')]
+        info = 'parsed json but no Filter QA jobs; keys=' + str(list(obj)[:8])
+    i = raw.find('{', end) if rows is None else -1
 if rows is None:
-    print('NO ROWS FOUND IN n8n OUTPUT'); print(raw[-2000:]); sys.exit(1)
+    print('NO ROWS FOUND IN n8n OUTPUT:', info, 'len', len(raw))
+    print(raw[:600]); print('...'); print(raw[-600:]); sys.exit(1)
 seen = json.load(open('seen.json')) if os.path.exists('seen.json') else {}
 new = [r for r in rows if r.get('url') and r['url'] not in seen]
 today = datetime.date.today().isoformat()
