@@ -25,6 +25,8 @@ while i < len(raw):
         except Exception:
             pass
     i += 1
+if rows is None and '"finished": true' in raw and '"status": "success"' in raw:
+    rows = []
 if rows is None:
     print('NO ROWS FOUND IN n8n OUTPUT'); print(raw[-2000:]); sys.exit(1)
 seen = json.load(open('seen.json')) if os.path.exists('seen.json') else {}
