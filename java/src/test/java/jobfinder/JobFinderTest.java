@@ -79,8 +79,8 @@ public final class JobFinderTest {
         Digest d = Digest.build("2026-01-01", ok.jobs, ok.status, seen);
         check("header says 5 of 5 ok", d.markdown.contains("Sources checked: 5 of 5 ok."));
         eq("3 new", 3, d.newJobs.size());
-        check("confirmed section", d.markdown.contains("## CONFIRMED"));
-        check("uncertain section", d.markdown.contains("## UNCERTAIN"));
+        check("confirmed section", d.markdown.contains("## CANDIDATES, location confirmed"));
+        check("uncertain section", d.markdown.contains("## CANDIDATES, location uncertain"));
 
         for (Job j : d.newJobs) seen.put(j.getUrl(), "2026-01-01");
         Digest again = Digest.build("2026-01-02", ok.jobs, ok.status, seen);
@@ -138,7 +138,13 @@ public final class JobFinderTest {
     void qualifyTests() {
         Job base = new Job("QA Engineer", "A", "India", "India", "u", "T", "");
         eq("plain title, no years", Qualify.MATCH, Qualify.assess(base, "").getFit());
-        eq("3 years is a match", Qualify.MATCH, Qualify.assess(base, "We need 2-3 years of Selenium").getFit());
+        eq("3 years is a candidate", Qualify.MATCH, Qualify.assess(base, "We need 2-3 years of Selenium").getFit());
+        eq("4+ years is stretch for a 3-year profile", Qualify.STRETCH, Qualify.assess(base, "4+ years of experience in testing").getFit());
+        eq("range uses lower bound", 2, Qualify.requiredYears("2-4 years of QA"));
+        eq("range with to", 3, Qualify.requiredYears("3 to 5 years"));
+        eq("preferred years ignored", -1, Qualify.requiredYears("Preferred: 8 years of Java"));
+        eq("required kept, preferred dropped", 4, Qualify.requiredYears("<li>4+ years testing</li><li>6 years of cloud is a plus</li>"));
+        eq("largest required wins", 5, Qualify.requiredYears("3 years Java\n5 years overall"));
         eq("5+ years is stretch", Qualify.STRETCH, Qualify.assess(base, "5+ years of automation experience").getFit());
         eq("10 years is too senior", Qualify.TOO_SENIOR, Qualify.assess(base, "10+ years in QA").getFit());
         eq("years parsed from html", 6, Qualify.requiredYears("<p>6 years</p>"));
