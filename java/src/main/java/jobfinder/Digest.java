@@ -45,20 +45,29 @@ public final class Digest {
         List<Job> fresh = new ArrayList<>();
         List<Job> sure = new ArrayList<>();
         List<Job> maybe = new ArrayList<>();
+        List<Job> stretch = new ArrayList<>();
+        int tooSenior = 0;
         for (Job j : jobs) {
             if (seen.containsKey(j.getUrl())) continue;
             fresh.add(j);
+            if (Qualify.TOO_SENIOR.equals(j.getFit())) { tooSenior++; continue; }
+            if (Qualify.STRETCH.equals(j.getFit())) { stretch.add(j); continue; }
             if (j.isUncertain()) maybe.add(j); else sure.add(j);
         }
-        md.append("Matched this run: ").append(jobs.size())
+        md.append("Discovered (QA keyword + location ok): ").append(jobs.size())
           .append(" | new: ").append(fresh.size())
-          .append(" | confirmed: ").append(sure.size())
-          .append(" | uncertain: ").append(maybe.size()).append("\n\n");
+          .append(" | realistic matches: ").append(sure.size() + maybe.size())
+          .append(" (confirmed ").append(sure.size()).append(", uncertain ").append(maybe.size()).append(")")
+          .append(" | stretch: ").append(stretch.size())
+          .append(" | too senior (hidden): ").append(tooSenior).append("\n\n");
         if (!sure.isEmpty()) {
             md.append("## CONFIRMED (India or worldwide remote)\n\n").append(list(sure)).append("\n");
         }
         if (!maybe.isEmpty()) {
             md.append("## UNCERTAIN (check the listing for India eligibility)\n\n").append(list(maybe)).append("\n");
+        }
+        if (!stretch.isEmpty()) {
+            md.append("## STRETCH (senior/lead title or 5+ years mentioned)\n\n").append(list(stretch)).append("\n");
         }
         if (fresh.isEmpty()) {
             md.append("No new QA/SDET listings today")
@@ -75,7 +84,9 @@ public final class Digest {
             sb.append(n++).append(". ").append(j.getTitle()).append(" | ").append(j.getCompany())
               .append(" | ").append(j.getLocation().isEmpty() ? "n/a" : j.getLocation())
               .append(" | ").append(j.getEligibility()).append(" | ").append(j.getSource())
-              .append("\n   ").append(j.getUrl()).append("\n\n");
+              .append("\n   ").append(j.getUrl());
+            if (!j.getNote().isEmpty()) sb.append("\n   (").append(j.getNote()).append(")");
+            sb.append("\n\n");
         }
         return sb.toString();
     }
