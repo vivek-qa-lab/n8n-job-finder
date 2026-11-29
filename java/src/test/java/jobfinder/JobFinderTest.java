@@ -97,4 +97,67 @@ public final class JobFinderTest {
         check("all failed is flagged, not a zero day", f.allFailed && f.markdown.contains("NOT a zero-results day"));
         check("all failed has no listings section", !f.markdown.contains("Matched this run"));
     }
+
+    @Test
+    void companyBoardTests() throws Exception {
+        String gh = "{\"jobs\":[{\"title\":\"Senior SDET\",\"location\":{\"name\":\"Bengaluru, India\"},\"absolute_url\":\"g1\",\"updated_at\":\"t\"},"
+                + "{\"title\":\"SDET\",\"location\":{\"name\":\"New York\"},\"absolute_url\":\"g2\"},"
+                + "{\"title\":\"Account Executive\",\"location\":{\"name\":\"Pune\"},\"absolute_url\":\"g3\"}]}";
+        List<Job> g = Sources.greenhouse("acme", gh);
+        eq("greenhouse keeps only QA role in India", 1, g.size());
+        eq("greenhouse company name from slug", "acme", g.get(0).getCompany());
+        eq("greenhouse url", "g1", g.get(0).getUrl());
+
+        String lv = "[{\"text\":\"QA Engineer\",\"categories\":{\"location\":\"Hyderabad\"},\"hostedUrl\":\"l1\",\"createdAt\":1700000000000},"
+                + "{\"text\":\"Test Engineer\",\"categories\":{\"location\":\"Berlin\"},\"hostedUrl\":\"l2\"}]";
+        List<Job> l = Sources.lever("acme", lv);
+        eq("lever keeps only India QA role", 1, l.size());
+        eq("lever date converted", "2023-11-14T22:13:20Z", l.get(0).getDate());
+
+        String ab = "{\"jobs\":[{\"title\":\"SDET II\",\"location\":\"London\",\"secondaryLocations\":[{\"location\":\"Bangalore\"}],\"jobUrl\":\"a1\"},"
+                + "{\"title\":\"QA Lead\",\"location\":\"Remote\",\"jobUrl\":\"a2\"}]}";
+        List<Job> a = Sources.ashby("acme", ab);
+        eq("ashby: secondary location Bangalore counts", "India", a.get(0).getEligibility());
+        eq("ashby: plain Remote is Uncertain", "Uncertain (location not stated)", a.get(1).getEligibility());
+
+        // One board down: marked FAILED, the others still work.
+        Sources.Fetcher f = (url, h) -> {
+            if (url.contains("greenhouse") && url.contains("/broken/")) throw new IllegalStateException("HTTP 404");
+            if (url.contains("greenhouse")) return gh;
+            return "{}";
+        };
+        List<Sources.Board> boards = Arrays.asList(new Sources.Board("greenhouse", "good"),
+                new Sources.Board("greenhouse", "broken"));
+        Sources.Result r = Sources.fetchAll(f, boards);
+        eq("good board ok", "ok", r.status.get("greenhouse:good"));
+        eq("broken board FAILED", "FAILED", r.status.get("greenhouse:broken"));
+        check("good board job present", r.jobs.stream().anyMatch(j -> j.getUrl().equals("g1")));
+    }
+
+    @Test
+    void qualifyTests() {
+        Job base = new Job("QA Engineer", "A", "India", "India", "u", "T", "");
+        eq("plain title, no years", Qualify.MATCH, Qualify.assess(base, "").getFit());
+        eq("3 years is a match", Qualify.MATCH, Qualify.assess(base, "We need 2-3 years of Selenium").getFit());
+        eq("5+ years is stretch", Qualify.STRETCH, Qualify.assess(base, "5+ years of automation experience").getFit());
+        eq("10 years is too senior", Qualify.TOO_SENIOR, Qualify.assess(base, "10+ years in QA").getFit());
+        eq("years parsed from html", 6, Qualify.requiredYears("<p>6 years</p>"));
+        eq("no years", -1, Qualify.requiredYears("great team"));
+        eq("20 years of company history ignored", -1, Qualify.requiredYears("founded 20 years ago"));
+        Job pr = new Job("Principal SDET", "A", "India", "India", "u", "T", "");
+        eq("principal is too senior", Qualify.TOO_SENIOR, Qualify.assess(pr, "").getFit());
+        Job st = new Job("Staff Engineer, QA", "A", "India", "India", "u", "T", "");
+        eq("staff is too senior", Qualify.TOO_SENIOR, Qualify.assess(st, "").getFit());
+        Job sr = new Job("Senior SDET", "A", "India", "India", "u", "T", "");
+        eq("senior is stretch", Qualify.STRETCH, Qualify.assess(sr, "").getFit());
+        Job sdet2 = new Job("SDET II", "A", "India", "India", "u", "T", "");
+        eq("SDET II is a match", Qualify.MATCH, Qualify.assess(sdet2, "").getFit());
+
+        Job a = Qualify.assess(base, "");
+        java.util.List<Job> jobs = Arrays.asList(a, Qualify.assess(pr, ""), Qualify.assess(sr, ""));
+        Digest d = Digest.build("2026-01-01", jobs, java.util.Collections.singletonMap("s", "ok"), new java.util.HashMap<>());
+        check("digest hides too-senior", !d.markdown.contains("Principal SDET"));
+        check("digest shows stretch section", d.markdown.contains("## STRETCH") && d.markdown.contains("Senior SDET"));
+        check("digest counts hidden", d.markdown.contains("too senior (hidden): 1"));
+    }
 }
