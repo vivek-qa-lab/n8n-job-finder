@@ -1,4 +1,4 @@
-# QA job finder 2026-11-30
+# QA job finder 2026-12-01
 
 Sources checked: 5 of 5 ok.
 
