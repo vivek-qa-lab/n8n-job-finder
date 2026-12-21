@@ -1,8 +1,8 @@
-# QA job finder 2026-12-20
+# QA job finder 2026-12-21
 
 Sources checked: 5 of 5 ok.
 
-Matched this run: 2 | new: 0 | confirmed: 0 | uncertain: 0
+Matched this run: 1 | new: 0 | confirmed: 0 | uncertain: 0
 
 No new QA/SDET listings today.
 
