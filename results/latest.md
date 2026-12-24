@@ -1,9 +1,13 @@
-# QA job finder 2026-12-23
+# QA job finder 2026-12-24
 
 Sources checked: 5 of 5 ok.
 
-Matched this run: 1 | new: 0 | confirmed: 0 | uncertain: 0
+Matched this run: 1 | new: 1 | confirmed: 0 | uncertain: 1
 
-No new QA/SDET listings today.
+## UNCERTAIN (check the listing for India eligibility)
+
+1. Manager, Quality Assurance Operations | Bridgebio | n/a | Uncertain (location not stated) | Arbeitnow
+   https://www.arbeitnow.nl/jobs/companies/bridgebio/manager-quality-assurance-operations-1460
+
 
 Review and apply manually. Nothing is applied automatically.
