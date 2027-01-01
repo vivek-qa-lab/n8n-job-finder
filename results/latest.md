@@ -1,9 +1,13 @@
-# QA job finder 2026-12-31
+# QA job finder 2027-01-01
 
 Sources checked: 5 of 5 ok.
 
-Matched this run: 1 | new: 0 | confirmed: 0 | uncertain: 0
+Matched this run: 2 | new: 1 | confirmed: 0 | uncertain: 1
 
-No new QA/SDET listings today.
+## UNCERTAIN (check the listing for India eligibility)
+
+1. Senior Director, Head of Quality & Responsible Person for Infigratinib, International | Bridgebio | n/a | Uncertain (location not stated) | Arbeitnow
+   https://www.arbeitnow.nl/jobs/companies/bridgebio/senior-director-head-of-quality-responsible-person-for-infigratinib-international-439968
+
 
 Review and apply manually. Nothing is applied automatically.
